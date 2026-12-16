@@ -54,7 +54,25 @@ obj.scrollDistY = 0
 obj.pressedAt = 0
 obj.paused = false
 
+-- Marks right click events posted by this spoon so its own event taps can ignore them
+obj.eventMarker = 0x52445343
+
+function obj.isOwnEvent(e)
+  return e:getProperty(hs.eventtap.event.properties["eventSourceUserData"]) == obj.eventMarker
+end
+
+function obj.rightClick(location)
+  local types = hs.eventtap.event.types
+  local userData = hs.eventtap.event.properties["eventSourceUserData"]
+  hs.eventtap.event.newMouseEvent(types["rightMouseDown"], location):setProperty(userData, obj.eventMarker):post()
+  hs.timer.usleep(200000)
+  hs.eventtap.event.newMouseEvent(types["rightMouseUp"], location):setProperty(userData, obj.eventMarker):post()
+end
+
 function obj.rightMouseDownCb(e)
+  if obj.isOwnEvent(e) then
+    return false
+  end
   obj.scrollDistX = 0
   obj.scrollDistY = 0
   obj.pressedAt = e:timestamp()
@@ -62,12 +80,11 @@ function obj.rightMouseDownCb(e)
 end
 
 function obj.rightMouseUpCb(e)
+  if obj.isOwnEvent(e) then
+    return false
+  end
   if obj.scrollDistX < obj.scrollDistTolerance and obj.scrollDistY < obj.scrollDistTolerance and (e:timestamp() - obj.pressedAt) / 1e9 < obj.scrollDurationTolerance then
-    obj.rightMouseDownTap:stop()
-    obj.rightMouseUpTap:stop()
-    hs.eventtap.rightClick(e:location())
-    obj.rightMouseDownTap:start()
-    obj.rightMouseUpTap:start()
+    obj.rightClick(e:location())
     return true
   end
   return false
