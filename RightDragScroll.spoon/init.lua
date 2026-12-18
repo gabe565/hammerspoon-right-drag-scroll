@@ -24,6 +24,11 @@ obj.scrollDistTolerance = 20
 --- Maximum fractional seconds where a scroll will trigger a right click
 obj.scrollDurationTolerance = 0.2
 
+--- RightDragScroll.scrollResumeTolerance
+--- Variable
+--- Maximum fractional seconds between the end of a scroll and the next press for that press to continue scrolling instead of right clicking
+obj.scrollResumeTolerance = 0.1
+
 --- RightDragScroll.scrollMultiplierX
 --- Variable
 --- Horizontal natural scroll multiplier
@@ -52,6 +57,8 @@ obj.disabledWindowTitlePatterns = {}
 obj.scrollDistX = 0
 obj.scrollDistY = 0
 obj.pressedAt = 0
+obj.scrollReleasedAt = nil
+obj.resumedScroll = false
 obj.paused = false
 
 -- Marks right click events posted by this spoon so its own event taps can ignore them
@@ -76,6 +83,7 @@ function obj.rightMouseDownCb(e)
   obj.scrollDistX = 0
   obj.scrollDistY = 0
   obj.pressedAt = e:timestamp()
+  obj.resumedScroll = obj.scrollReleasedAt ~= nil and (obj.pressedAt - obj.scrollReleasedAt) / 1e9 < obj.scrollResumeTolerance
   return true
 end
 
@@ -83,10 +91,12 @@ function obj.rightMouseUpCb(e)
   if obj.isOwnEvent(e) then
     return false
   end
-  if obj.scrollDistX < obj.scrollDistTolerance and obj.scrollDistY < obj.scrollDistTolerance and (e:timestamp() - obj.pressedAt) / 1e9 < obj.scrollDurationTolerance then
+  if not obj.resumedScroll and obj.scrollDistX < obj.scrollDistTolerance and obj.scrollDistY < obj.scrollDistTolerance and (e:timestamp() - obj.pressedAt) / 1e9 < obj.scrollDurationTolerance then
+    obj.scrollReleasedAt = nil
     obj.rightClick(e:location())
     return true
   end
+  obj.scrollReleasedAt = e:timestamp()
   return false
 end
 
